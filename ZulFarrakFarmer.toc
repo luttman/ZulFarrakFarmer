@@ -2,6 +2,7 @@
 ## Title: Zul'Farrak Farmer
 ## Notes: Farming sessions, loot valuation, Zul'Farrak encounters, and rare alerts for WoW Forever.
 ## Version: 0.1.27
+## X-Curse-Project-ID: 1889552
 ## SavedVariables: ForeverFarmSettings
 ## SavedVariablesPerCharacter: ForeverFarmChar
 ## OptionalDeps: Auctionator, EllesmereUI, NovaInstanceTracker
