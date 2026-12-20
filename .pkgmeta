@@ -1,0 +1,6 @@
+package-as: ForeverFarm
+
+ignore:
+  - .github
+  - README.md
+  - images

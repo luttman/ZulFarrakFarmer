@@ -1,0 +1,8 @@
+# Keep the public repository to the addon runtime, the README, and its images.
+# Everything else stays on disk only.
+releases/
+tools/
+deploy.ps1
+*.md
+!README.md
+assets/icon.png

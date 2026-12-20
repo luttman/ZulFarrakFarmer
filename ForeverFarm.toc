@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Zul'Farrak Farmer
+## Notes: Farming sessions, loot valuation, Zul'Farrak encounters, and rare alerts for WoW Forever.
+## Version: 0.1.26
+## SavedVariables: ForeverFarmSettings
+## SavedVariablesPerCharacter: ForeverFarmChar
+## OptionalDeps: Auctionator, EllesmereUI, NovaInstanceTracker
+## IconTexture: Interface\AddOns\ForeverFarm\assets\Icon
+
+Core.lua
+Skin.lua
+Settings.lua
+Session.lua
+History.lua
+Instances.lua
+Data\ZulFarrak.lua
+Professions.lua
+Pricing.lua
+Valuation.lua
+Loot.lua
+Bosses.lua
+Rares.lua
+FPS.lua
+UI.lua
+Minimap.lua
+Debug.lua
+Events.lua
