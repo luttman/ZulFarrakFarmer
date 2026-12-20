@@ -1,5 +1,5 @@
 local addonName, addon = ...
-addon.name, addon.version = addonName, "0.1.26"
+addon.name, addon.version = addonName, "0.1.27"
 addon.handlers, addon.capabilities, addon.errors = {}, {}, {}
 
 function addon.Plain(value)

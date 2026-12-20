@@ -19,7 +19,7 @@ A World of Warcraft addon for farming Zul'Farrak on **WoW Forever**. It tracks y
 ## Install
 
 1. Download the latest release `.zip`.
-2. Extract the `ForeverFarm` folder into `World of Warcraft\_forever_\Interface\AddOns`.
+2. Extract the `ZulFarrakFarmer` folder into `World of Warcraft\_forever_\Interface\AddOns`.
 3. Start the game and enable **Zul'Farrak Farmer** in the AddOns list.
 
 Optional addons:
