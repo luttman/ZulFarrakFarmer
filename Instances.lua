@@ -91,6 +91,7 @@ function addon.DetectInstance()
     if addon.UpdateVisibility then addon.UpdateVisibility() end
     if addon.ScanUnits then addon.ScanUnits() end
     if addon.RefreshWindow then addon.RefreshWindow() end
+    if entering and addon.AskStart then addon.AskStart() end
 end
 
 function addon.HandleResetMessage(message)

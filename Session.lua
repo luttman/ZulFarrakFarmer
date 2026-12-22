@@ -83,6 +83,7 @@ function addon.BeginRun(reason, definition)
         s.bossKeys = {}
     end
     addon.ResetRunScanner()
+    addon.pendingKills = {}
     addon.Changed()
 end
 

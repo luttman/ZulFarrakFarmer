@@ -63,10 +63,24 @@ function addon.RecordLoot(link, quantity)
     addon.Changed()
 end
 
+-- Loot within 5 minutes of a boss kill starts a session and counts that kill.
+local function AutoStart()
+    local now, kills = addon.Now(), {}
+    if addon.Session() or not addon.currentInstance or not addon.GetSetting("autoStart") then return end
+    for id, at in pairs(addon.pendingKills) do
+        if now - at <= 300 then kills[#kills + 1] = id end
+    end
+    addon.pendingKills = {}
+    if #kills == 0 then return end
+    addon.StartSession()
+    local s = addon.Session()
+    for _, id in ipairs(kills) do s.bosses, s.bossKeys[id] = s.bosses + 1, true end
+end
+
 function addon.HandleLoot(message)
     for _, key in ipairs(lootFormats) do
         local link, quantity = addon.MatchFormat(message, _G[key])
-        if link then addon.RecordLoot(link, tonumber(quantity) or 1); return end
+        if link then AutoStart(); addon.RecordLoot(link, tonumber(quantity) or 1); return end
     end
 end
 

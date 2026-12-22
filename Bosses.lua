@@ -1,5 +1,6 @@
 local _, addon = ...
 addon.observedUnits = {}
+addon.pendingKills = {}
 
 function addon.BossStatus(entry)
     local run = addon.char and addon.char.run
@@ -12,8 +13,12 @@ function addon.SetBossStatus(npcID, status, guid)
     if not run or not def then return end
     local entry = def.byNPC[npcID]
     if not entry then return end
-    if not addon.GetSetting(entry.rare and "rareScanning" or "bossTracking") then return end
     local old = run.bosses[npcID]
+    -- Autostart needs the kill even though encounter tracking is off.
+    if status == "defeated" and not entry.rare and not addon.Session() and (not old or old.status ~= "defeated") then
+        addon.pendingKills[npcID] = addon.Now()
+    end
+    if not addon.GetSetting(entry.rare and "rareScanning" or "bossTracking") then return end
     if old and old.status == "defeated" and status ~= "defeated" then return end
     run.bosses[npcID] = { status = status, timestamp = addon.Now(), guid = guid }
     -- A previously identified rare can die while the player searches for another.

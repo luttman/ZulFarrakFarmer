@@ -1,5 +1,5 @@
 local _, addon = ...
-local skin, window, lootWindow, historyWindow, copyWindow = addon.Skin
+local skin, window, lootWindow, historyWindow, historyLootWindow, copyWindow = addon.Skin
 local colors = skin.colors
 local portraits, statRows = {}, {}
 local selectedLoot, lootSession
@@ -560,6 +560,23 @@ StaticPopupDialogs[deletePopup] = {
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 
+local startPopup = "FOREVERFARM_START_SESSION"
+StaticPopupDialogs[startPopup] = {
+    text = "Start a Zul'Farrak Farmer session?",
+    button1 = YES, button2 = NO, button3 = "Stop asking",
+    OnAccept = function() addon.StartSession() end,
+    OnAlt = function()
+        addon.SetSetting("askStart", false)
+        addon.Print("Entry prompt turned off. Turn it back on in Settings.")
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+function addon.AskStart()
+    if addon.Session() or not addon.GetSetting("askStart") then return end
+    StaticPopup_Show(startPopup)
+end
+
 local function ConfirmDelete()
     local record = historyWindow.selected
     if not addon.HistoryIndex(record) then return end
@@ -570,6 +587,33 @@ local function ConfirmDelete()
         dialog:SetFrameStrata("FULLSCREEN_DIALOG")
         dialog:Raise()
     end
+end
+
+local function ShowHistoryLoot()
+    local record = historyWindow.selected
+    if not addon.HistoryIndex(record) then return end
+    local win = historyLootWindow
+    if not win then
+        win = skin.Window("ForeverFarmHistoryLoot", 460, 400, "Zul'Farrak Farmer session loot")
+        win.header = skin.Label(win, "GameFontHighlightSmall", colors.muted)
+        win.header:SetPoint("TOPLEFT", 12, -40 - win.top)
+        win.list = skin.List(win, 20, function(row, item)
+            row.text:SetText((item.link:match("%[(.-)%]") or item.link) .. " x" .. item.quantity)
+            row.value:SetText(addon.Money(item.total))
+        end, function(row)
+            row:SetScript("OnEnter", function(self)
+                if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetHyperlink(self.entry.link); GameTooltip:Show() end
+            end)
+            row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        end)
+        win.list:SetPoint("TOPLEFT", 8, -64 - win.top)
+        win.list:SetPoint("BOTTOMRIGHT", -8, 8)
+        historyLootWindow = win
+    end
+    local loot = record.loot or {}
+    win.header:SetText(record.date .. "  " .. record.instance .. (#loot == 0 and "  -  No loot saved for this session." or ""))
+    win.list:SetEntries(loot)
+    win:Show(); win:Raise()
 end
 
 function addon.RefreshHistory()
@@ -583,6 +627,7 @@ function addon.RefreshHistory()
     if not historyWindow or not historyWindow:IsShown() then return end
     if not addon.HistoryIndex(historyWindow.selected) then historyWindow.selected = nil end
     historyWindow.deleteButton:SetEnabled(historyWindow.selected ~= nil)
+    historyWindow.lootButton:SetEnabled(historyWindow.selected ~= nil)
     historyWindow.list:SetEntries(addon.db.history)
 end
 
@@ -590,6 +635,8 @@ function addon.OpenHistory()
     if not historyWindow then
         historyWindow = skin.Window("ForeverFarmHistory", 700, 420, "Zul'Farrak Farmer history")
         skin.Button(historyWindow, "Copy CSV", 100, function() addon.OpenCopy(addon.ExportHistory(), "Farming history CSV") end):SetPoint("TOPLEFT", 10, -40 - historyWindow.top)
+        historyWindow.lootButton = skin.Button(historyWindow, "View loot", 100, ShowHistoryLoot)
+        historyWindow.lootButton:SetPoint("TOPLEFT", 118, -40 - historyWindow.top)
         historyWindow.deleteButton = skin.Button(historyWindow, "Delete selected", 126, ConfirmDelete)
         historyWindow.deleteButton:SetPoint("TOPRIGHT", -10, -40 - historyWindow.top)
         historyWindow.list = skin.List(historyWindow, 20, function(row, record)
@@ -601,7 +648,9 @@ function addon.OpenHistory()
                 if mouse ~= "LeftButton" then return end
                 historyWindow.selected = self.entry
                 historyWindow.deleteButton:SetEnabled(true)
+                historyWindow.lootButton:SetEnabled(true)
                 historyWindow.list:Draw()
+                if mouse == "LeftButton" and historyLootWindow and historyLootWindow:IsShown() then ShowHistoryLoot() end
             end)
             row:SetScript("OnEnter", function(self)
                 local record = self.entry

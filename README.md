@@ -13,7 +13,7 @@ A World of Warcraft addon for farming Zul'Farrak on **WoW Forever**. It tracks y
 - **Reset counter.** See how many of your five hourly dungeon resets remain, with a countdown to the next free slot. The counter reads Nova Instance Tracker when it is installed and uses its own estimate otherwise.
 - **Loot values.** Every item gets one value: the higher of its vendor price and its expected disenchant value. Totals never add alternative values together.
 - **Rare alerts.** A banner and a sound tell you when a Zul'Farrak rare appears. Portraits for Zerillis, Sandarr Dunereaver, and Dustwraith light up, and one click targets the rare and marks it with a skull.
-- **History.** Completed sessions are saved and can be exported as CSV.
+- **History.** Completed sessions are saved, show the loot you got, and can be exported as CSV.
 - **FPS button.** Limit your frame rate to 30 with one click and restore it with another. You can hide the button in Settings.
 
 ## Install

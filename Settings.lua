@@ -7,6 +7,8 @@ local options = {
     { "manualEnchanter", "I can disenchant (manual override)", false },
     { "autoShow", "Show in supported instances", true },
     { "autoHide", "Hide outside instances when idle", true },
+    { "askStart", "Ask to start a session when you enter", true },
+    { "autoStart", "Start session when you loot a boss", false },
     { "minimapButton", "Show minimap button", true },
     { "fpsButton", "Show FPS button in the window", true },
     { "debug", "Enable debug logging", false },
@@ -47,7 +49,6 @@ function addon.InitializeSettings()
         addon.db.schemaVersion = 2
     end
     addon.db.collapsed = addon.db.collapsed or {}
-    if addon.db.skin == nil then addon.db.skin = "blizzard" end
     addon.char.rareSeen = addon.char.rareSeen or addon.Cache()
     addon.char.runExits = addon.char.runExits or {}
     addon.char.instanceNames = addon.char.instanceNames or {}
