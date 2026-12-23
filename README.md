@@ -14,6 +14,7 @@ A World of Warcraft addon for farming Zul'Farrak on **WoW Forever**. It tracks y
 - **Loot values.** Every item gets one value: the higher of its vendor price and its expected disenchant value. Totals never add alternative values together.
 - **Rare alerts.** A banner and a sound tell you when a Zul'Farrak rare appears. Portraits for Zerillis, Sandarr Dunereaver, and Dustwraith light up, and one click targets the rare and marks it with a skull.
 - **History.** Completed sessions are saved, show the loot you got, and can be exported as CSV.
+- **Sell button.** At a vendor, **Sell ZF loot** sells the Zul'Farrak items on the addon's list. It keeps an item when its disenchant materials are worth more than the vendor price plus a margin you choose (0%, 5%, or 10%). With **Safe sell** on (the default), one click sells up to 12 items, so you can buy them all back. With EllesmereUI the button is a coin icon next to your last sold item, with the number of items it will sell.
 - **FPS button.** Limit your frame rate to 30 with one click and restore it with another. You can hide the button in Settings.
 
 ## Install
@@ -51,7 +52,9 @@ Optional addons:
 
 ### Loot
 
-Select an item to see its vendor value, its disenchant estimate, and the method the addon chose. Items without a price sort to the bottom of the list.
+**Loot** lists your most recent pickups first. Looting the same item again updates its quantity and moves it to the top. Select an item to see its vendor value, its disenchant estimate, and the method the addon chose.
+
+**History** shows the newest sessions first. **View loot** shows up to 100 of the most valuable items from a session, ordered by most recent pickup. Older sessions keep their saved order because they lack pickup times.
 
 ![Loot window](images/loot.png)
 
@@ -61,6 +64,8 @@ Inside Zul'Farrak, the scanner checks your target, mouseover, nameplates, and gr
 
 - Click a portrait to target that rare. Out of combat, the same click marks it with a skull.
 - The addon marks a unit only after it verifies the NPC.
+- A red X replaces the glow when the scanner identifies a defeated rare from a death, a corpse, or loot. You can also hover over a corpse to check it. The X stays until a confirmed dungeon reset or **New reset**.
+- If WoW hides the loot source, the scanner recognizes two specific equipment drops per rare. Shared loot and a rare classification alone can't identify the portrait.
 - The scanner works only inside Zul'Farrak.
 
 ## How loot is valued
@@ -71,11 +76,18 @@ Non-enchanter: value = vendor
 Total value  = raw gold + the sum of each item's value
 ```
 
-An asterisk next to a total means some prices are missing. Open the Loot window to see why.
+**This run** shows the gold you loot inside the dungeon plus the estimated value of the items you collect there. Leaving and re-entering the same dungeon preserves the amount. A confirmed reset or **New reset** clears it. **Total value** covers the entire session, including loot you collect outside.
+
+An asterisk marks an incomplete estimate. Open **Loot** to check for missing prices. If you update during a session, **This run** can only count new earnings. The asterisk for that partial run clears at the next reset.
 
 ## Settings
 
-Open Settings from the gear menu or with `/zff settings`. You can turn off rare scanning, the alert sound, disenchant estimates, the minimap button, and the FPS button. You can also change the window scale and opacity, choose which statistics show, and pick a skin.
+Open **Settings** from the gear menu or with `/zff settings`.
+
+- **Farming** lets you choose how sessions start, set the history limit, preview rare alert sounds, and turn on debug logging.
+- **Loot & selling** groups disenchant estimates, profession detection, material prices, **Safe sell**, and the sell margin. If you turn off **Safe sell**, one click sells all eligible items. You can buy back only the last 12.
+- **Display** lets you choose a skin, adjust scale and opacity, and control when the window and shortcut buttons appear.
+- **Statistics** lets you choose which timers, counters, gold values, and averages appear in the farming window.
 
 ## Compatibility
 

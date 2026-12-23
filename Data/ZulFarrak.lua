@@ -28,6 +28,27 @@ addon.RegisterInstance({
         Creature(10080, 9291, "Sandarr Dunereaver", "Sandarr"),
         Creature(10081, 9292, "Dustwraith", "Dustwraith"),
     },
+    -- Rare-specific equipment only. Shared drops and recipes cannot identify a corpse.
+    rareDrops = {
+        [12470] = 10082, [274658] = 10082, -- Zerillis
+        [274659] = 10080, [274660] = 10080, -- Sandarr Dunereaver
+        [12469] = 10081, [12471] = 10081, -- Dustwraith
+    },
+    -- Items the Sell button may sell at a vendor. Add item IDs here.
+    sellItems = {
+        [9469] = true, [254038] = true, [1645] = true, [9467] = true, [274639] = true, [254096] = true, [252898] = true, [251398] = true,
+        [9478] = true, [252847] = true, [251403] = true, [252871] = true, [254104] = true, [254100] = true, [252843] = true, [248696] = true,
+        [9476] = true, [252920] = true, [274654] = true, [4599] = true, [254106] = true, [9640] = true, [251401] = true, [252870] = true,
+        [12471] = true, [254102] = true, [254098] = true, [15755] = true, [274657] = true, [252868] = true, [251405] = true, [252867] = true,
+        [252921] = true, [9639] = true, [251406] = true, [274638] = true, [9479] = true, [11086] = true, [9477] = true, [254048] = true,
+        [274642] = true, [274641] = true, [252918] = true, [251407] = true, [254046] = true, [12469] = true, [252869] = true, [274651] = true,
+        [18082] = true, [9641] = true, [252845] = true, [8151] = true, [251400] = true, [274658] = true, [274964] = true, [274655] = true,
+        [274652] = true, [252919] = true, [274660] = true, [12470] = true, [274653] = true,
+        [9379] = true, [18083] = true, [274643] = true, [274644] = true, [274645] = true,
+        [9470] = true, [9473] = true, [9474] = true, [9475] = true, [274646] = true,
+        [274647] = true, [274648] = true, [274659] = true,
+        [251399] = true, [251402] = true, [251404] = true, [252896] = true,
+    },
     farmingItems = {
         [4338] = "Mageweave Cloth", [8151] = "Flask of Mojo",
         [9523] = "Troll Temper", [9240] = "Mallet of Zul'Farrak",

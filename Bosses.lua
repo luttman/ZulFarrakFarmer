@@ -19,7 +19,7 @@ function addon.SetBossStatus(npcID, status, guid)
         addon.pendingKills[npcID] = addon.Now()
     end
     if not addon.GetSetting(entry.rare and "rareScanning" or "bossTracking") then return end
-    if old and old.status == "defeated" and status ~= "defeated" then return end
+    if old and old.status == "defeated" and (entry.rare or status ~= "defeated") then return end
     run.bosses[npcID] = { status = status, timestamp = addon.Now(), guid = guid }
     -- A previously identified rare can die while the player searches for another.
     if entry.rare and status == "defeated" and (run.rareSignal == npcID or (run.rareSignal == "search" and not old)) then
@@ -79,7 +79,7 @@ function addon.MarkVerified(button, quiet)
     if not id or id ~= button.npcID then return false end
     if button.entry and button.entry.rare then
         local _, state = addon.BossStatus(button.entry)
-        if not state or state.guid ~= guid then return false end
+        if not state or state.status == "defeated" or state.guid ~= guid then return false end
     end
     if button.expectedGUID and guid ~= button.expectedGUID then return false end
     if SetRaidTarget then

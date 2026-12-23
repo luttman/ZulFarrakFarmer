@@ -12,8 +12,16 @@ local function Evaluate(entry)
     end
 end
 
-local function Add(totals, entry, direction)
-    local quote, quantity = entry.quote, entry.quantity * direction
+local function NewTotals(overflow)
+    return { vendor = 0, disenchant = 0, auction = 0, optimized = 0, missing = overflow or 0,
+        uncertain = 0, deMissing = 0, ahMissing = 0 }
+end
+
+function addon.ResetRunEarnings(s)
+    s.runGold, s.runOverflow, s.runTotals, s.runPartial = 0, 0, NewTotals(), nil
+end
+
+local function Add(totals, quote, quantity)
     if not quote then totals.missing = totals.missing + quantity; return end
     totals.vendor = totals.vendor + (quote.vendor or 0) * quantity
     totals.disenchant = totals.disenchant + (quote.disenchant or 0) * quantity
@@ -27,16 +35,49 @@ local function Add(totals, entry, direction)
     if deMissing or ahMissing then totals.uncertain = totals.uncertain + quantity end
 end
 
+-- Both totals use the same quote. Only the quantity changes across reset boundaries.
+local function ApplyEntry(s, entry, direction)
+    Add(s.totals, entry.quote, entry.quantity * direction)
+    if s.runSerial and entry.runSerial == s.runSerial then
+        Add(s.runTotals, entry.quote, entry.runQuantity * direction)
+    end
+end
+
 function addon.RevalueLoot()
     local s = addon.Session()
     if not s then return end
-    local totals = { vendor = 0, disenchant = 0, auction = 0, optimized = 0, missing = s.overflow or 0, uncertain = 0, deMissing = 0, ahMissing = 0 }
+    s.totals, s.runTotals = NewTotals(s.overflow), NewTotals(s.runOverflow)
     for _, entry in pairs(s.loot) do
         Evaluate(entry)
-        Add(totals, entry, 1)
+        ApplyEntry(s, entry, 1)
     end
-    s.totals = totals
     addon.Changed()
+end
+
+local function Total(entry)
+    return entry.quote and entry.quote.selected and entry.quote.selected * entry.quantity or -1
+end
+
+local function ByValue(a, b)
+    local x, y = Total(a), Total(b)
+    if x ~= y then return x > y end
+    return (a.item and a.item.name or a.link) < (b.item and b.item.name or b.link)
+end
+
+function addon.LootEntries(s, limit)
+    local entries = {}
+    for _, entry in pairs(s and s.loot or {}) do entries[#entries + 1] = entry end
+    -- History still retains the most valuable items when the session exceeds its cap.
+    if limit and #entries > limit then
+        table.sort(entries, ByValue)
+        for i = #entries, limit + 1, -1 do entries[i] = nil end
+    end
+    table.sort(entries, function(a, b)
+        local x, y = a.lastPickup or 0, b.lastPickup or 0
+        if x ~= y then return x > y end
+        return ByValue(a, b) -- Older sessions have no pickup order.
+    end)
+    return entries
 end
 
 function addon.RecordLoot(link, quantity)
@@ -51,15 +92,25 @@ function addon.RecordLoot(link, quantity)
     if not entry then
         if s.lootTypes >= 2000 then
             s.overflow = s.overflow + quantity; s.totals.missing = s.totals.missing + quantity
+            if addon.currentInstance then
+                s.runOverflow = s.runOverflow + quantity
+                s.runTotals.missing = s.runTotals.missing + quantity
+            end
             addon.Changed(); return
         end
         entry = { itemID = id, link = link, quantity = 0 }
         s.loot[key], s.lootTypes = entry, s.lootTypes + 1
     end
-    Add(s.totals, entry, -1)
+    ApplyEntry(s, entry, -1)
     entry.quantity = entry.quantity + quantity
+    -- The session count increases even for several items looted in the same second.
+    entry.lastPickup = s.items
+    if addon.currentInstance then
+        if entry.runSerial ~= s.runSerial then entry.runSerial, entry.runQuantity = s.runSerial, 0 end
+        entry.runQuantity = entry.runQuantity + quantity
+    end
     Evaluate(entry)
-    Add(s.totals, entry, 1)
+    ApplyEntry(s, entry, 1)
     addon.Changed()
 end
 
@@ -80,7 +131,12 @@ end
 function addon.HandleLoot(message)
     for _, key in ipairs(lootFormats) do
         local link, quantity = addon.MatchFormat(message, _G[key])
-        if link then AutoStart(); addon.RecordLoot(link, tonumber(quantity) or 1); return end
+        if link then
+            if key == "LOOT_ITEM_SELF" or key == "LOOT_ITEM_SELF_MULTIPLE" then addon.ObserveRareDrop(link) end
+            AutoStart()
+            addon.RecordLoot(link, tonumber(quantity) or 1)
+            return
+        end
     end
 end
 
@@ -94,7 +150,9 @@ function addon.HandleMoney(message)
             amount = amount + (tonumber(value) or 0) * entry[2]
         end
     end
-    addon.Session().rawGold = addon.Session().rawGold + amount
+    local s = addon.Session()
+    s.rawGold = s.rawGold + amount
+    if addon.currentInstance then s.runGold = s.runGold + amount end
     addon.Changed()
 end
 

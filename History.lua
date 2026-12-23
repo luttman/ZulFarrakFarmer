@@ -21,21 +21,14 @@ function addon.DeleteHistoryEntry(record)
     if addon.RefreshHistory then addon.RefreshHistory() end
 end
 
--- Keep each item's link, quantity, and value, highest value first.
--- ponytail: top 100 items per session bounds SavedVariables size; raise it if you need more.
+-- Save the display order so completed sessions need no per-item timestamps.
 local function SavedLoot(s)
     local loot = {}
-    for _, entry in pairs(s.loot) do
+    for _, entry in ipairs(addon.LootEntries(s, 100)) do
         local quote = entry.quote
         loot[#loot + 1] = { link = entry.link, quantity = entry.quantity,
             total = quote and quote.selected and quote.selected * entry.quantity or nil }
     end
-    table.sort(loot, function(a, b)
-        local x, y = a.total or -1, b.total or -1
-        if x ~= y then return x > y end
-        return a.link < b.link
-    end)
-    for index = #loot, 101, -1 do loot[index] = nil end
     return loot
 end
 

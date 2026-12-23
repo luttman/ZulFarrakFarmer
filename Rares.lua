@@ -127,6 +127,68 @@ local function RareByName(def, run, name)
     end
 end
 
+-- These signals update portraits only. They never award a kill, start a session,
+-- or count loot a second time when the personal loot message arrives.
+local function DefeatedRare(id, guid)
+    local def = addon.currentInstance
+    local entry = def and def.byNPC[id]
+    if entry and entry.rare then addon.SetBossStatus(id, "defeated", guid) end
+end
+
+function addon.ObserveRareKill(_, victim)
+    if not addon.currentInstance or not addon.GetSetting("rareScanning") then return end
+    local id = addon.NPCID(victim)
+    if id then DefeatedRare(id, victim) end
+end
+
+function addon.ObserveRareDrop(link)
+    local def = addon.currentInstance
+    if not def or not def.rareDrops or not addon.GetSetting("rareScanning") then return end
+    if not addon.Plain(link) or type(link) ~= "string" then return end
+    local itemID = tonumber(link:match("item:(%d+)"))
+    local id = itemID and def.rareDrops[itemID]
+    if id then DefeatedRare(id) end
+end
+
+-- Area loot can return several GUID, quantity pairs for one slot.
+local function ObserveSources(livingTarget, ok, ...)
+    if not ok then return false end
+    local identified = false
+    for i = 1, select("#", ...), 2 do
+        local guid = select(i, ...)
+        local id = addon.NPCID(guid)
+        if id then
+            identified = true
+            -- Pickpocketing a living target can also open a loot window.
+            if guid ~= livingTarget then DefeatedRare(id, guid) end
+        end
+    end
+    return identified
+end
+
+local function IsDead(unit)
+    local dead = addon.Read(UnitIsDead, unit)
+    if dead == nil then dead = addon.Read(UnitIsDeadOrGhost, unit) end
+    return dead
+end
+
+function addon.ObserveRareLoot()
+    if not addon.currentInstance or not addon.GetSetting("rareScanning") then return end
+    local count = addon.Read(GetNumLootItems)
+    if type(count) ~= "number" then return end
+    local livingTarget = IsDead("target") == false and addon.Read(UnitGUID, "target")
+    for slot = 1, count do
+        if not (GetLootSourceInfo and ObserveSources(livingTarget, pcall(GetLootSourceInfo, slot))) then
+            addon.ObserveRareDrop(addon.Read(GetLootSlotLink, slot))
+        end
+    end
+end
+
+function addon.ObserveDeadUnit(unit)
+    if not addon.currentInstance or not addon.Plain(unit) or type(unit) ~= "string" then return end
+    if IsDead(unit) == true then addon.ObserveUnit(unit) end
+end
+
 function addon.ObserveUnit(unit)
     if not addon.Plain(unit) or type(unit) ~= "string" then return end
     -- Scan only inside a supported instance.
@@ -150,12 +212,17 @@ function addon.ObserveUnit(unit)
         if addon.Read(UnitIsPlayer, unit) or addon.Read(UnitPlayerControlled, unit) then return end
         id = entry and entry.npcID
     end
-    local dead = addon.Read(UnitIsDeadOrGhost, unit)
+    local dead = IsDead(unit)
     if dead == true then
         liveRares[unit] = nil
         -- A corpse first seen after the fight can update a portrait, but gives no kill credit.
         if guid and addon.observedUnits[guid] then addon.HandleDeath(guid)
         elseif entry then addon.SetBossStatus(id, "defeated", guid) end
+        return
+    end
+    -- Delayed nameplate and target events must not re-alert a defeated rare.
+    if entry and entry.rare and addon.BossStatus(entry) == "defeated" then
+        liveRares[unit] = nil
         return
     end
     local rare = classified or (entry and entry.rare)
@@ -200,8 +267,7 @@ function addon.EndRareClick(button)
         if addon.char.run ~= click.run or not addon.currentInstance or
             click.run.rareSignal ~= "search" or not addon.GetSetting("rareScanning") then return end
         if not click.empty and click.changes == addon.targetChanges then return end
-        local dead = addon.Read(UnitIsDeadOrGhost, "target")
-        if dead == nil then dead = addon.Read(UnitIsDead, "target") end
+        local dead = IsDead("target")
         if addon.Read(UnitExists, "target") ~= true or dead ~= false or
             addon.Read(UnitIsPlayer, "target") or addon.Read(UnitPlayerControlled, "target") then return end
         local guid = addon.Read(UnitGUID, "target")

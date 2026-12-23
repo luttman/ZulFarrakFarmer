@@ -231,9 +231,10 @@ function addon.RefreshBossState(npcID)
     end
     if button.lastStatus == status and button.signal == signal then return end
     button.lastStatus, button.signal = status, signal
+    local dimRare = button.entry.rare and status == "defeated"
     button.cross:SetShown(status == "defeated")
-    button.icon:SetDesaturated(status == "unavailable" or status == "unknown")
-    button.icon:SetAlpha(status == "unavailable" and 0.25 or status == "unknown" and 0.55 or 1)
+    button.icon:SetDesaturated(dimRare or status == "unavailable" or status == "unknown")
+    button.icon:SetAlpha(dimRare and 0.45 or status == "unavailable" and 0.25 or status == "unknown" and 0.55 or 1)
     button.ring:SetVertexColor(unpack(status == "nearby" and colors.gain or colors.gold))
     button.ring:SetAlpha(status == "unknown" and 0.62 or status == "unavailable" and 0.3 or 1)
     if button.entry.rare then
@@ -287,6 +288,7 @@ local function StatValues()
         session = addon.Duration(m.duration), completedRuns = tostring(m.completedRuns), resets = resets,
         items = tostring(s and s.items or 0),
         rawGold = addon.Money(s and s.rawGold or 0),
+        runValue = addon.Money(m.runValue) .. (m.runIncomplete and " *" or ""),
         total = addon.Money(m.total), gph = addon.Money(m.gph),
         averageGold = addon.Money(m.averageGold), averageDuration = addon.Duration(m.averageDuration),
     }
@@ -445,7 +447,8 @@ function addon.BuildWindow()
         row.name = skin.Label(row, "GameFontHighlightSmall", colors.muted)
         row.name:SetPoint("LEFT")
         row.name:SetText(def[2])
-        row.value = skin.Label(row, "GameFontHighlightSmall", (def[1] == "total" or def[1] == "gph") and colors.gain or colors.text)
+        local earnings = def[1] == "runValue" or def[1] == "total" or def[1] == "gph"
+        row.value = skin.Label(row, "GameFontHighlightSmall", earnings and colors.gain or colors.text)
         row.value:SetPoint("RIGHT")
         row.name:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
         row.name:SetJustifyH("LEFT")
@@ -477,23 +480,10 @@ function addon.UISecond()
     if window and (window:IsShown() or addon.dirty) then addon.RefreshWindow() end
 end
 
-local function LootEntries()
-    local entries, s = {}, addon.Session()
-    for _, entry in pairs(s and s.loot or {}) do entries[#entries + 1] = entry end
-    -- Highest total first. Unpriced items go last. Names break ties.
-    local function Total(e) return e.quote and e.quote.selected and e.quote.selected * e.quantity or -1 end
-    table.sort(entries, function(a, b)
-        local x, y = Total(a), Total(b)
-        if x ~= y then return x > y end
-        return (a.item and a.item.name or a.link) < (b.item and b.item.name or b.link)
-    end)
-    return entries
-end
-
 function addon.RefreshLootWindow()
     if not lootWindow or not lootWindow:IsShown() then return end
     if lootSession ~= addon.Session() then selectedLoot, lootSession = nil, addon.Session() end
-    lootWindow.list:SetEntries(LootEntries())
+    lootWindow.list:SetEntries(addon.LootEntries(lootSession))
     local entry = selectedLoot
     if not entry then lootWindow.detail:SetText("Select an item. Estimates are alternatives, not additive. Auction estimates are gross values before fees."); return end
     local quote, quantity = entry.quote or {}, entry.quantity
@@ -532,6 +522,7 @@ function addon.OpenLoot()
         lootWindow.detail:SetJustifyH("LEFT"); lootWindow.detail:SetWordWrap(true)
         lootWindow.detail:SetSpacing(5)
     end
+    lootWindow.list.offset = 0
     lootWindow:Show(); lootWindow:Raise(); addon.RevalueLoot(); addon.RefreshLootWindow()
 end
 
@@ -612,6 +603,7 @@ local function ShowHistoryLoot()
     end
     local loot = record.loot or {}
     win.header:SetText(record.date .. "  " .. record.instance .. (#loot == 0 and "  -  No loot saved for this session." or ""))
+    win.list.offset = 0
     win.list:SetEntries(loot)
     win:Show(); win:Raise()
 end
@@ -628,7 +620,10 @@ function addon.RefreshHistory()
     if not addon.HistoryIndex(historyWindow.selected) then historyWindow.selected = nil end
     historyWindow.deleteButton:SetEnabled(historyWindow.selected ~= nil)
     historyWindow.lootButton:SetEnabled(historyWindow.selected ~= nil)
-    historyWindow.list:SetEntries(addon.db.history)
+    -- Keep storage oldest first for trimming, deletion and CSV export.
+    local history, newest = addon.db.history, {}
+    for i = #history, 1, -1 do newest[#newest + 1] = history[i] end
+    historyWindow.list:SetEntries(newest)
 end
 
 function addon.OpenHistory()
@@ -666,6 +661,7 @@ function addon.OpenHistory()
         historyWindow.list:SetPoint("BOTTOMRIGHT", -8, 8)
     end
     historyWindow.selected = nil
+    historyWindow.list.offset = 0
     historyWindow:Show(); historyWindow:Raise()
     addon.RefreshHistory()
 end
