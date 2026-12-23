@@ -81,8 +81,9 @@ function addon.LootEntries(s, limit)
 end
 
 function addon.RecordLoot(link, quantity)
+    if not addon.currentInstance or not addon.Running() then return end
+    if not addon.Plain(link) or type(link) ~= "string" then return end
     local s = addon.Session()
-    if not addon.Running() or not addon.Plain(link) or type(link) ~= "string" then return end
     local id = tonumber(link:match("item:(%d+)"))
     if not id or not addon.Plain(quantity) or type(quantity) ~= "number" or quantity <= 0 then return end
     quantity = math.floor(quantity)
@@ -92,10 +93,8 @@ function addon.RecordLoot(link, quantity)
     if not entry then
         if s.lootTypes >= 2000 then
             s.overflow = s.overflow + quantity; s.totals.missing = s.totals.missing + quantity
-            if addon.currentInstance then
-                s.runOverflow = s.runOverflow + quantity
-                s.runTotals.missing = s.runTotals.missing + quantity
-            end
+            s.runOverflow = s.runOverflow + quantity
+            s.runTotals.missing = s.runTotals.missing + quantity
             addon.Changed(); return
         end
         entry = { itemID = id, link = link, quantity = 0 }
@@ -105,10 +104,8 @@ function addon.RecordLoot(link, quantity)
     entry.quantity = entry.quantity + quantity
     -- The session count increases even for several items looted in the same second.
     entry.lastPickup = s.items
-    if addon.currentInstance then
-        if entry.runSerial ~= s.runSerial then entry.runSerial, entry.runQuantity = s.runSerial, 0 end
-        entry.runQuantity = entry.runQuantity + quantity
-    end
+    if entry.runSerial ~= s.runSerial then entry.runSerial, entry.runQuantity = s.runSerial, 0 end
+    entry.runQuantity = entry.runQuantity + quantity
     Evaluate(entry)
     ApplyEntry(s, entry, 1)
     addon.Changed()
@@ -141,7 +138,8 @@ function addon.HandleLoot(message)
 end
 
 function addon.HandleMoney(message)
-    if not addon.Running() or not addon.Plain(message) or type(message) ~= "string" then return end
+    if not addon.currentInstance or not addon.Running() then return end
+    if not addon.Plain(message) or type(message) ~= "string" then return end
     local amount = 0
     for _, entry in ipairs({ { GOLD_AMOUNT, 10000 }, { SILVER_AMOUNT, 100 }, { COPPER_AMOUNT, 1 } }) do
         local pattern = addon.FormatPattern(entry[1])
@@ -152,7 +150,7 @@ function addon.HandleMoney(message)
     end
     local s = addon.Session()
     s.rawGold = s.rawGold + amount
-    if addon.currentInstance then s.runGold = s.runGold + amount end
+    s.runGold = s.runGold + amount
     addon.Changed()
 end
 

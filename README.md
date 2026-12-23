@@ -62,9 +62,9 @@ Optional addons:
 
 Inside Zul'Farrak, the scanner checks your target, mouseover, nameplates, and group targets. When it finds a rare, it shows a banner and plays a sound. If the client hides the rare's name, the portraits pulse and you click each one to find the match.
 
-- Click a portrait to target that rare. Out of combat, the same click marks it with a skull.
-- The addon marks a unit only after it verifies the NPC.
-- A red X replaces the glow when the scanner identifies a defeated rare from a death, a corpse, or loot. You can also hover over a corpse to check it. The X stays until a confirmed dungeon reset or **New reset**.
+- Click a portrait with either mouse button. WoW clears your old target and looks up the rare by exact name. The same click requests a skull for a living, hostile match outside combat. Clicking again keeps the skull in place.
+- If you don't see a skull, keep the rare targeted and type `/zff debug mark`. The command shows the last portrait click and the current target's marker, if WoW exposes it. Group permissions still apply.
+- A red X shows the last known defeat. If the rare respawns in the same reset, click its portrait again to target and mark it. The X clears when the scanner confirms the rare is alive and returns on the next defeat.
 - If WoW hides the loot source, the scanner recognizes two specific equipment drops per rare. Shared loot and a rare classification alone can't identify the portrait.
 - The scanner works only inside Zul'Farrak.
 
@@ -76,7 +76,7 @@ Non-enchanter: value = vendor
 Total value  = raw gold + the sum of each item's value
 ```
 
-**This run** shows the gold you loot inside the dungeon plus the estimated value of the items you collect there. Leaving and re-entering the same dungeon preserves the amount. A confirmed reset or **New reset** clears it. **Total value** covers the entire session, including loot you collect outside.
+**This run** and **Total value** count only gold and items you loot inside Zul'Farrak. Leaving and reentering preserves both amounts. A confirmed reset or **New reset** clears **This run**. **Total value** accumulates across all resets in the session. The session timer keeps running outside the dungeon unless you pause it.
 
 An asterisk marks an incomplete estimate. Open **Loot** to check for missing prices. If you update during a session, **This run** can only count new earnings. The asterisk for that partial run clears at the next reset.
 

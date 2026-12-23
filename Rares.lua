@@ -189,6 +189,28 @@ function addon.ObserveDeadUnit(unit)
     if IsDead(unit) == true then addon.ObserveUnit(unit) end
 end
 
+-- Forget only a reused spawn. Remove its old ring slot as well, so eviction
+-- of that slot cannot erase a second sighting or kill later in the run.
+local function ForgetSpawn(cache, guid)
+    if not guid or not cache.seen[guid] then return end
+    cache.seen[guid] = nil
+    for slot, key in pairs(cache.order) do
+        if key == guid then cache.order[slot] = nil; break end
+    end
+end
+
+local function ReopenRare(run, id, state, guid)
+    local seen = addon.RareSightings()
+    local previous = state.guid or (seen.named and seen.named[id])
+    if type(previous) ~= "string" then previous = nil end
+    if seen.named then seen.named[id] = nil end
+    -- A hidden sighting must not remove the previous corpse's death record.
+    ForgetSpawn(seen, guid)
+    ForgetSpawn(run.deaths, guid)
+    run.bosses[id] = { status = "alive", timestamp = addon.Now(),
+        previousGUID = guid ~= previous and previous or nil }
+end
+
 function addon.ObserveUnit(unit)
     if not addon.Plain(unit) or type(unit) ~= "string" then return end
     -- Scan only inside a supported instance.
@@ -213,6 +235,16 @@ function addon.ObserveUnit(unit)
         id = entry and entry.npcID
     end
     local dead = IsDead(unit)
+    local state = entry and entry.rare and run and run.bosses[id]
+    if guid and state and state.previousGUID == guid then
+        -- A name-only respawn may later expose the same GUID. Only a
+        -- confirmed living target can release that GUID for another kill.
+        if state.guid or dead ~= false or unit ~= "target" or
+            addon.Read(UnitCanAttack, "player", unit) ~= true then return end
+        ForgetSpawn(addon.RareSightings(), guid)
+        ForgetSpawn(run.deaths, guid)
+        state.previousGUID = nil
+    end
     if dead == true then
         liveRares[unit] = nil
         -- A corpse first seen after the fight can update a portrait, but gives no kill credit.
@@ -220,10 +252,17 @@ function addon.ObserveUnit(unit)
         elseif entry then addon.SetBossStatus(id, "defeated", guid) end
         return
     end
-    -- Delayed nameplate and target events must not re-alert a defeated rare.
-    if entry and entry.rare and addon.BossStatus(entry) == "defeated" then
-        liveRares[unit] = nil
-        return
+    if state and state.status == "defeated" then
+        -- A different live spawn is conclusive. For a reused or hidden GUID,
+        -- ignore stale death-frame updates and require a live hostile target.
+        local different = guid and state.guid and guid ~= state.guid
+        if dead ~= false or not addon.GetSetting("rareScanning") or
+            (not different and (unit ~= "target" or addon.Now() - state.timestamp < 3 or
+                addon.Read(UnitCanAttack, "player", unit) ~= true)) then
+            liveRares[unit] = nil
+            return
+        end
+        ReopenRare(run, id, state, guid)
     end
     local rare = classified or (entry and entry.rare)
     if rare then addon.DetectRare(guid, id, name or (entry and entry.name), unit, entry)
@@ -251,10 +290,12 @@ end
 function addon.BeginRareClick(button)
     pendingClick = nil
     local run = addon.char.run
-    if not addon.currentInstance or not run or run.rareSignal ~= "search" or
+    if not addon.currentInstance or not run or
         not addon.GetSetting("rareScanning") or not button.exactName or
-        button.instanceID ~= addon.currentInstance.instanceID or addon.BossStatus(button.entry) == "defeated" then return end
-    pendingClick = { button = button, run = run, changes = addon.targetChanges,
+        button.instanceID ~= addon.currentInstance.instanceID then return end
+    local status, state = addon.BossStatus(button.entry)
+    if run.rareSignal ~= "search" and status ~= "defeated" then return end
+    pendingClick = { button = button, run = run, changes = addon.targetChanges, defeated = status == "defeated" and state,
         empty = addon.Read(UnitExists, "target") == false }
 end
 
@@ -264,8 +305,10 @@ function addon.EndRareClick(button)
     local function confirm()
         if pendingClick ~= click then return end
         pendingClick = nil
-        if addon.char.run ~= click.run or not addon.currentInstance or
-            click.run.rareSignal ~= "search" or not addon.GetSetting("rareScanning") then return end
+        if addon.char.run ~= click.run or not addon.currentInstance or not addon.GetSetting("rareScanning") then return end
+        if click.defeated then
+            if click.run.bosses[button.npcID] ~= click.defeated then return end
+        elseif click.run.rareSignal ~= "search" then return end
         if not click.empty and click.changes == addon.targetChanges then return end
         local dead = IsDead("target")
         if addon.Read(UnitExists, "target") ~= true or dead ~= false or
@@ -274,12 +317,17 @@ function addon.EndRareClick(button)
         local name = addon.Read(UnitName, "target")
         if guid or (name and name ~= "" and name ~= UNKNOWNOBJECT) then
             addon.ObserveUnit("target")
-            -- The click already tried to mark. The spawn is only known after this scan.
-            addon.MarkVerified(click.button, true)
             return
         end
         local class = addon.Read(UnitClassification, "target")
-        if class == "rare" or class == "rareelite" then addon.SetRareSignal(button.npcID) end
+        if class == "rare" or class == "rareelite" then
+            if click.defeated then
+                if addon.Read(UnitCanAttack, "player", "target") ~= true then return end
+                ReopenRare(click.run, button.npcID, click.defeated)
+                addon.SetBossStatus(button.npcID, "nearby")
+            end
+            addon.SetRareSignal(button.npcID)
+        end
     end
     if C_Timer and C_Timer.After then C_Timer.After(0.1, confirm) else confirm() end
 end

@@ -20,7 +20,12 @@ function addon.SetBossStatus(npcID, status, guid)
     end
     if not addon.GetSetting(entry.rare and "rareScanning" or "bossTracking") then return end
     if old and old.status == "defeated" and (entry.rare or status ~= "defeated") then return end
+    -- A corpse or loot window for the previous spawn can still be visible.
+    if entry.rare and status == "defeated" and guid and old and old.previousGUID == guid then return end
     run.bosses[npcID] = { status = status, timestamp = addon.Now(), guid = guid }
+    if entry.rare and old and status ~= "defeated" and guid ~= old.previousGUID then
+        run.bosses[npcID].previousGUID = old.previousGUID
+    end
     -- A previously identified rare can die while the player searches for another.
     if entry.rare and status == "defeated" and (run.rareSignal == npcID or (run.rareSignal == "search" and not old)) then
         addon.SetRareSignal(nil)
@@ -69,41 +74,57 @@ function addon.CombatLogEvent()
     if kind == "UNIT_DIED" then addon.HandleDeath(guid) end
 end
 
-function addon.MarkVerified(button, quiet)
-    if addon.InCombat() then
-        if not quiet then addon.Print("Skull marking is available out of combat.") end
-        return false
-    end
+-- Only a registered rare in the current instance can request a marker.
+-- The old target is cleared by the macro. Never use it to identify a new one.
+local function RareMarkBlock(button)
+    local def, run = addon.currentInstance, addon.char.run
+    if addon.InCombat() then return "in combat" end
+    if not def or not run or def.instanceID ~= button.instanceID or run.instanceID ~= def.instanceID
+        or def.byNPC[button.npcID] ~= button.entry then return "outside instance" end
+    if not button.exactName then return "no localized name" end
+    if button.exactName ~= (run.names[button.npcID] or button.entry.name) then return "name changed" end
+    if not addon.GetSetting("rareScanning") then return "scanner disabled" end
+    local status, state = addon.BossStatus(button.entry)
+    -- A cross describes the last kill. The exact-name macro can find a
+    -- respawn in the same run and its nodead condition skips the corpse.
+    -- Reject a readable conflict if this rare is already selected. An
+    -- unrelated selection must not prevent the exact lookup in the macro.
     local guid = addon.Read(UnitGUID, "target")
     local id = addon.NPCID(guid)
-    if not id or id ~= button.npcID then return false end
-    if button.entry and button.entry.rare then
-        local _, state = addon.BossStatus(button.entry)
-        if not state or state.status == "defeated" or state.guid ~= guid then return false end
+    if status ~= "defeated" and id == button.npcID and state and state.guid and state.guid ~= guid then return "different spawn" end
+    if addon.Read(UnitName, "target") == button.exactName then
+        if addon.Read(UnitIsPlayer, "target") or addon.Read(UnitPlayerControlled, "target") then return "player or pet" end
+        if guid and id ~= button.npcID then return "different NPC" end
     end
-    if button.expectedGUID and guid ~= button.expectedGUID then return false end
-    if SetRaidTarget then
-        local ok = pcall(SetRaidTarget, "target", 8)
-        return ok
-    end
-    return false
+end
+
+local function RareClick(button, mouse)
+    addon.BeginRareClick(button)
+    local reason = RareMarkBlock(button)
+    addon.lastMark = { name = button.entry.name, reason = reason }
+    if addon.InCombat() then return end
+    -- Run all three commands in one normal secure action. WoW performs the
+    -- exact name check even when addon code cannot read the target's GUID.
+    local macro = button.targetMacro
+    if not reason then macro = macro .. "\n/tm [nocombat,exists,harm,nodead] !8" end
+    button:SetAttribute(mouse == "LeftButton" and "macrotext1" or "macrotext2", macro)
 end
 
 function addon.ConfigureTargetButton(button, entry, name, guid)
     if addon.InCombat() then addon.bindingsPending = true; return end
     button.npcID, button.expectedGUID = entry.npcID, guid
-    -- Clear an old target before targetexact, then validate the resulting NPC
-    -- before marking. A failed name lookup must never mark an unrelated target.
+    -- A failed exact lookup must leave no target for the marker command.
     name = name or entry.name
     local locale = GetLocale and GetLocale() or "enUS"
     local observedName = addon.char.run and addon.char.run.names[entry.npcID]
     if observedName then name = observedName end
     if locale ~= "enUS" and locale ~= "enGB" and not observedName and not guid then name = nil end
-    if name and (name:find("[\r\n/]") or #name > 110) then name = nil end
+    if name and (name == "" or name:find("[\r\n/;%[%]]") or #name > 110) then name = nil end
     button.exactName = name
+    button.targetMacro = name and ("/cleartarget\n/targetexact " .. name) or nil
     for _, click in ipairs({ "1", "2" }) do
         button:SetAttribute("type" .. click, name and "macro" or nil)
-        button:SetAttribute("macrotext" .. click, name and ("/cleartarget\n/targetexact " .. name) or nil)
+        button:SetAttribute("macrotext" .. click, button.targetMacro)
     end
 end
 
@@ -111,20 +132,47 @@ function addon.NewTargetButton(parent, entry, size)
     local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     button:SetFrameLevel(parent:GetFrameLevel() + 3)
     button:SetSize(size, size)
-    button:RegisterForClicks("AnyUp", "AnyDown")
-    button:SetAttribute("useOnKeyDown", false)
+    addon.ConfigureTargetButton(button, entry)
     if entry.rare then
-        button:SetScript("PreClick", function(self, mouse, down)
-            if not down and (mouse == "LeftButton" or mouse == "RightButton") then addon.BeginRareClick(self) end
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        button:SetAttribute("useOnKeyDown", false)
+        button:SetScript("PreClick", RareClick)
+        button:SetScript("PostClick", function(self, mouse)
+            if not addon.InCombat() then
+                self:SetAttribute(mouse == "LeftButton" and "macrotext1" or "macrotext2", self.targetMacro)
+            end
+            addon.EndRareClick(self)
         end)
+        return button
     end
-    button:SetScript("PostClick", function(self, mouse, down)
-        if entry.rare and not down then addon.EndRareClick(self) end
-        -- Both buttons target. A left click in combat targets without a message.
-        if not down and (mouse == "LeftButton" or mouse == "RightButton") then
-            addon.MarkVerified(self, mouse == "LeftButton")
+    -- Boss portraits require the numeric NPC ID before the release action.
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    button:SetAttribute("pressAndHoldAction", true)
+    button:SetAttribute("marker", 8)
+    button:SetAttribute("action", "set")
+    local press
+    button:SetScript("PreClick", function(self, mouse, down)
+        if mouse ~= "LeftButton" and mouse ~= "RightButton" then return end
+        if down then
+            press = nil
+            if addon.InCombat() or not self.exactName or not addon.currentInstance or
+                self.instanceID ~= addon.currentInstance.instanceID then return end
+            press = { mouse = mouse, run = addon.char.run, guid = self.expectedGUID }
+            return
+        end
+        local click = press
+        press = nil
+        if not click or click.mouse ~= mouse or addon.InCombat() or not addon.currentInstance or
+            click.run ~= addon.char.run or self.instanceID ~= addon.currentInstance.instanceID then return end
+        local guid = addon.Read(UnitGUID, "target")
+        local dead = addon.Read(UnitIsDead, "target")
+        if dead == nil then dead = addon.Read(UnitIsDeadOrGhost, "target") end
+        if addon.NPCID(guid) == self.npcID and (not click.guid or click.guid == guid) and dead == false then
+            self:SetAttribute("typerelease", "raidtarget")
         end
     end)
-    addon.ConfigureTargetButton(button, entry)
+    button:SetScript("PostClick", function(self, mouse, down)
+        if not down and not addon.InCombat() then self:SetAttribute("typerelease", nil) end
+    end)
     return button
 end

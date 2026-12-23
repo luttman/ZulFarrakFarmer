@@ -76,7 +76,7 @@ local function DecoratePortrait(button, entry)
         if self.entry.note then lines[#lines + 1] = self.entry.note end
         if state then lines[#lines + 1] = "Last update: " .. date("%H:%M:%S", state.timestamp) end
         lines[#lines + 1] = "Click: target exact name and mark skull out of combat"
-        if self.entry.rare then lines[#lines + 1] = "Marking requires the matching observed spawn." end
+        if self.entry.rare then lines[#lines + 1] = "Only living, hostile matches can receive a skull." end
         Tooltip(self, self.entry.name, lines)
     end)
     button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

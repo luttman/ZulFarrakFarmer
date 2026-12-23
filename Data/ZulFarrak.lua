@@ -48,6 +48,7 @@ addon.RegisterInstance({
         [9470] = true, [9473] = true, [9474] = true, [9475] = true, [274646] = true,
         [274647] = true, [274648] = true, [274659] = true,
         [251399] = true, [251402] = true, [251404] = true, [252896] = true,
+        [9243] = true, -- Shriveled Heart
     },
     farmingItems = {
         [4338] = "Mageweave Cloth", [8151] = "Flask of Mojo",

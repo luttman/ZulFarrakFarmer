@@ -5,13 +5,34 @@ local function Help()
     addon.Print("stop saves the session to History and ends tracking.")
     addon.Print("reset archives your session and starts a new one. newrun clears encounter progress without resetting the game instance.")
     addon.Print("/ffarm debug boss <NPC ID> <alive|defeated|nearby|unavailable|unknown>")
-    addon.Print("/ffarm debug target, /ffarm debug rare, /ffarm debug loot <item ID>, /ffarm debug profession, /ffarm debug api")
+    addon.Print("/ffarm debug target, /ffarm debug mark, /ffarm debug rare, /ffarm debug loot <item ID>, /ffarm debug profession, /ffarm debug api")
+end
+
+local function MarkStatus()
+    local last = addon.lastMark
+    if not last then addon.Print("No rare portrait clicked since reload."); return end
+    local marker = "unavailable"
+    if GetRaidTargetIndex then
+        local ok, index = pcall(GetRaidTargetIndex, "target")
+        if ok and not addon.Plain(index) then marker = "hidden"
+        elseif ok and index == nil then marker = "none"
+        elseif ok and type(index) == "number" then marker = index == 8 and "skull" or tostring(index) end
+    end
+    local function flag(fn, ...)
+        local value = addon.Read(fn, ...)
+        if value == nil then return "unknown" end
+        return value and "yes" or "no"
+    end
+    addon.Print(("Last click %s | %s | Current target %s | Hostile %s | Dead %s | Marker %s"):format(
+        last.name, last.reason or "skull macro selected", flag(UnitExists, "target"),
+        flag(UnitCanAttack, "player", "target"), flag(UnitIsDeadOrGhost, "target"), marker))
 end
 
 local function Debug(message)
     local command, rest = message:match("^(%S+)%s*(.-)$")
     if not command then addon.SetSetting("debug", not addon.GetSetting("debug")); addon.Print("Debug logging: " .. tostring(addon.GetSetting("debug"))); return end
     if command == "rare" then addon.TestRare()
+    elseif command == "mark" then MarkStatus()
     elseif command == "target" then
         local guid = addon.Read(UnitGUID, "target")
         local name = addon.Read(UnitName, "target")
